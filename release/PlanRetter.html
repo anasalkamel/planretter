@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlanRetter: Prüfungsplan reparieren, wenn jemand ausfällt</title>
+<meta name="description" content="Jemand fällt aus, ein Raum ist gesperrt? PlanRetter repariert den fertigen Terminplan mit möglichst wenigen geänderten Terminen.">
+<style>:root{--ink:#1a2233;--soft:#566179;--ground:#f1f3f7;--paper:#fff;--line:#c6cddb;--act:#2347b8;--on:#fff;--block:#dfe5f2;--new:#ffd97a;--newink:#3a2a00;--bad:#b3261e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--ink:#e7ebf5;--soft:#a7b1c7;--ground:#10141d;--paper:#1a202d;--line:#414b60;--act:#9db5ff;--on:#0e1530;--block:#2d374d;--new:#e8b94a;--newink:#241a00;--bad:#ff9a90;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+header,main{max-width:1080px;margin:auto;padding:0 20px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 20px;padding-block:16px}header p{margin:0;color:var(--soft);font-size:16px}.brand{font-size:20px}
+h1{font-size:clamp(28px,4.6vw,44px);line-height:1.12;letter-spacing:-.02em;margin:14px 0 12px;max-width:20em;text-wrap:balance}h2{font-size:21px;margin:0 0 10px}h3{font-size:17px;margin:20px 0 6px}
+.intro p{color:var(--soft);max-width:42em;margin:0 0 8px;font-size:18px}.intro .also{font-size:16px;margin-bottom:22px}
+.card{background:var(--paper);border-radius:10px;padding:22px;margin-bottom:20px}.hint{color:var(--soft);margin:0 0 10px;font-size:16px}
+textarea,input,select{font:inherit;color:var(--ink);background:var(--ground);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;margin-top:2px}textarea{font:14px/1.5 ui-monospace,Consolas,monospace;white-space:pre;overflow:auto}
+input[type=checkbox]{width:18px;height:18px;margin:0 8px 0 0;vertical-align:-3px;accent-color:var(--act)}label input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.link{background:none;border:0;padding:6px 0;font:inherit;color:var(--act);text-decoration:underline;cursor:pointer}
+.btn{background:var(--act);color:var(--on);border:2px solid var(--act);border-radius:7px;padding:9px 18px;font:600 16px/1.3 system-ui,"Segoe UI",sans-serif;cursor:pointer}.btn.ghost{background:none;color:var(--act)}.btn:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,.link:focus-within,.scroll:focus-visible{outline:3px solid #d98e04;outline-offset:2px}#result:focus{outline:none}
+.row{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-top:8px}.go{margin-top:18px}.go p{margin:0;color:var(--soft)}
+.bad{color:var(--bad);font-weight:600;margin:10px 0 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 14px;margin:14px 0}.cols label,.event label,#frame label{display:block;font-size:15px;color:var(--soft);min-width:0;overflow-wrap:anywhere}
+.event{display:grid;grid-template-columns:2fr 1fr 1fr 2fr auto;gap:10px 12px;align-items:end;border-bottom:1px solid var(--line);padding:0 0 14px;margin-bottom:14px}
+.event.days{grid-template-columns:2fr 1.2fr 1fr 1fr 2fr auto}#frame .now,#now label{max-width:22em}#now{margin:4px 0 16px}#now label{display:block;font-size:15px;color:var(--soft)}
+.ask{display:block;margin:10px 0;max-width:62ch}.ask select{display:block;margin-top:6px;max-width:100%}
+.x{border:1px solid var(--line);background:none;color:var(--soft);border-radius:6px;width:42px;height:43px;font:20px/1 system-ui;cursor:pointer}
+details{margin-top:14px}summary{cursor:pointer;color:var(--act)}#frame{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 16px;margin-top:12px;align-items:end}
+#locks{columns:260px;margin-top:10px;font-size:15px}#locks label{display:block;padding:3px 0;break-inside:avoid}
+.big{font-size:24px;line-height:1.3;font-weight:700;margin:0 0 6px;text-wrap:balance}#result p{margin:0 0 8px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:7px 14px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:15px;color:var(--soft);font-weight:600}
+td mark{background:var(--new);color:var(--newink);padding:1px 5px;border-radius:3px;font-weight:600;white-space:nowrap}td s{color:var(--soft);white-space:nowrap}
+.lanes{position:relative;display:grid;gap:6px;min-width:680px;margin:6px 0 4px}.lane{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center}.lane b{font-size:15px;overflow-wrap:anywhere}.track{position:relative;height:46px;background:var(--ground);border-radius:5px}
+.block{position:absolute;top:3px;bottom:3px;background:var(--block);border-radius:4px;padding:3px 6px;font-size:13px;line-height:1.3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.block.new{background:var(--new);color:var(--newink);font-weight:600}.block.ghost{background:none;border:1px dashed var(--soft);color:var(--soft)}
+.hours{position:relative;height:20px;font-size:13px;color:var(--soft)}.hours span{position:absolute;white-space:nowrap;transform:translateX(-50%)}.hours span:last-child{transform:translateX(-100%)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px;color:var(--soft);margin:8px 0 0;padding:0;list-style:none}.legend i{display:inline-block;width:20px;height:13px;border-radius:3px;margin-right:7px;vertical-align:-2px;background:var(--block)}.legend .n{background:var(--new)}.legend .g{background:none;border:1px dashed var(--soft)}
+.facts{margin:34px 0 60px;max-width:44em}.facts ul{padding-left:20px;color:var(--soft)}.facts li{margin-bottom:6px}
+@media(max-width:800px){.event,.event.days{grid-template-columns:1fr 1fr}.event.days select{width:100%}.event.days label:nth-child(2){grid-column:1/-1}.event label:first-child,.event .subs{grid-column:1/-1}.card{padding:16px}}
+@media print{:root{--ink:#000;--soft:#444;--ground:#fff;--paper:#fff;--line:#999;--block:#eee;--new:#ccc;--newink:#000;color-scheme:light}header,.intro,.facts,#input,#rest>.card:first-child,.noprint{display:none!important}main{padding:0;max-width:none}.card{padding:0;margin-bottom:8mm}body{font-size:10.5pt}tr,.day{break-inside:avoid}.scroll{overflow:visible}.lanes{min-width:0}.track{border:1px solid #ccc}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{margin:14mm}}
+</style>
+</head>
+<body>
+<header><b class="brand">PlanRetter</b><p>Testversion, rechnet nur im Browser</p></header>
+<main>
+  <section class="intro"><h1>Eine Prüferin fällt aus. So wenige Termine wie möglich müssen sich ändern.</h1>
+    <p>Fügen Sie den fertigen Plan ein und sagen Sie, wer oder welcher Raum fehlt. PlanRetter sucht den neuen Plan und zeigt, wen Sie benachrichtigen müssen.</p>
+    <p class="also">Für mündliche Prüfungen, Elternsprechtage und andere Pläne mit Personen, Räumen und Uhrzeiten.</p></section>
+
+  <section class="card" id="input"><h2>1. Plan einfügen</h2>
+    <p><strong>Testversion: Bitte nur erfundene Daten verwenden.</strong> Prüfen Sie jeden Vorschlag selbst, bevor Sie ihn benutzen.</p>
+    <p class="hint">In Excel die ganze Tabelle samt Überschriften markieren, kopieren und hier einfügen.</p>
+    <textarea id="text" rows="6" spellcheck="false" aria-label="Plan als Tabelle"></textarea>
+    <div class="row"><label class="link">CSV-Datei öffnen<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv"></label><button type="button" class="link" id="demo">Erfundenes Beispiel laden</button><button type="button" class="link" id="clear" hidden>Plan entfernen</button></div>
+    <div id="columns"></div><div id="report" role="status"></div></section>
+
+  <div id="rest" hidden>
+    <section class="card"><h2>2. Was ist passiert?</h2><div id="events"></div>
+      <div class="row"><button type="button" class="btn ghost" data-add="person">Person fehlt</button><button type="button" class="btn ghost" data-add="room">Raum gesperrt</button></div>
+      <div id="now"></div>
+      <details><summary>Rahmen: Zeiten, Pausen, Räume</summary><form id="frame"></form></details>
+      <details><summary>Termine, die nicht verschoben werden dürfen</summary><div id="locks"></div></details>
+      <div class="row go"><button type="button" class="btn" id="go">Plan reparieren</button><p id="busy" role="status" hidden>Suche läuft, höchstens 25 Sekunden.</p></div><p id="wrong" class="bad" role="alert"></p></section>
+    <section id="result" tabindex="-1"></section>
+  </div>
+  <section class="facts"><h2>Gut zu wissen</h2><ul>
+    <li>PlanRetter prüft Überschneidungen von Personen und Räumen, Vorbereitungszeiten und Pausen. Prüfungsordnung, Fachkunde und Raumausstattung prüft es nicht.</li>
+    <li>Ersatz sucht PlanRetter nur unter den Namen, die Sie dafür eintragen.</li>
+    <li>Wie viele gleichzeitig in den Vorbereitungsraum passen, wird nicht geprüft.</li>
+    <li>Der Plan wird nicht gespeichert. Laden Sie den neuen Plan herunter, bevor Sie die Seite schließen.</li>
+    <li>PlanRetter ist nur in Microsoft Edge und nur mit erfundenen Plänen getestet, noch nicht an einer echten Schule.</li></ul></section>
+</main>
+<datalist id="people"></datalist><datalist id="rooms"></datalist>
+<script type="module">
+const ENGINE = "// PlanRetter engine: repair an appointment plan with the fewest changed appointments.\n// Times are minutes (day * 1440 + minute). Appointment: {start, len, lead, room, staff:[name], cands:[name]}.\n// lead: minutes before the start in which only the candidate is busy (preparation).\n// world: {step, windows:[[from, to]], gap, rest, rooms:[name], away:[{who, from, to}], shut:[{room, from, to}],\n//         now, fixed:[index], past:[index]}. away can carry subs:[names] for this absence. gap: pause of staff, rest: pause of a candidate between two appointments.\n\nconst over = (a0, a1, b0, b1, gap) => a0 < b1 + gap && b0 < a1 + gap;\n\nconst leadOf = (q, k) => q.leads?.[k] ?? q.lead; // in a group everybody has their own preparation\n\nfunction clash(a, b, w) {\n  if (a.past && b.past) return false; // both are over, nothing to repair\n  if (!over(a.start - a.lead, a.start + a.len, b.start - b.lead, b.start + b.len, Math.max(w.gap, w.rest))) return false;\n  const ea = a.start + a.len, eb = b.start + b.len;\n  if (a.room && a.room === b.room && over(a.start, ea, b.start, eb, 0)) return true;\n  if (a.staff.some(p => b.staff.includes(p)) && over(a.start, ea, b.start, eb, w.gap)) return true;\n  // a teacher can be somebody else's parent or candidate\n  if (a.cands.some((p, k) => b.staff.includes(p) && over(a.start - leadOf(a, k), ea, b.start, eb, w.gap))) return true;\n  if (b.cands.some((p, k) => a.staff.includes(p) && over(b.start - leadOf(b, k), eb, a.start, ea, w.gap))) return true;\n  return a.cands.some((p, k) => { const l = b.cands.indexOf(p); return l >= 0 && over(a.start - leadOf(a, k), ea, b.start - leadOf(b, l), eb, w.rest); });\n}\n\n// Everything appointment q can become without looking at the others: nearest first, unmoved ones at the front.\n// What is over has exactly one form: the one it had.\nfunction choices(q, w, past) {\n  const base = { start: q.start, len: q.len, lead: q.lead, leads: q.leads, room: q.room, staff: q.staff, cands: q.cands, swapped: 0, moved: false, cost: 0 };\n  if (past) return [{ ...base, past: true }];\n  const out = [], starts = new Set([q.start]), gone = (who, a, b) => w.away.filter(x => x.who === who && over(a, b, x.from, x.to, 0));\n  for (const [a, b] of w.windows) for (let t = a; t + q.len <= b; t += w.step) starts.add(t);\n  for (const start of starts) {\n    const end = start + q.len;\n    if (start !== q.start && start - q.lead < w.now) continue;\n    if (q.cands.some((p, k) => gone(p, start - leadOf(q, k), end).length)) continue;\n    const rooms = (q.room ? [q.room, ...w.rooms.filter(r => r !== q.room)] : [q.room]).filter(r => !w.shut.some(s => s.room === r && over(start, end, s.from, s.to, 0)));\n    if (!rooms.length) continue;\n    // a substitute steps in only where the person is missing, and only the one named for that absence\n    let teams = [[]];\n    for (const who of q.staff) {\n      const miss = gone(who, start, end), can = miss.length ? [...new Set(miss.flatMap(x => x.subs ?? w.subs?.[who] ?? []))].filter(s => !gone(s, start, end).length && !q.cands.includes(s) && !q.staff.includes(s)) : [who];\n      teams = teams.flatMap(t => can.filter(s => !t.includes(s)).map(s => [...t, s]));\n      if (teams.length > 300) throw new RangeError(\"teams\");\n    }\n    const shift = Math.abs(start - q.start), day = Math.floor(start / 1440) !== Math.floor(q.start / 1440);\n    for (const staff of teams) for (const room of rooms) {\n      const swapped = staff.filter((s, k) => s !== q.staff[k]).length;\n      out.push({ ...base, start, room, staff, swapped, moved: start !== q.start || room !== q.room, cost: (day ? 600 : 0) + Math.min(shift, 600) + (room !== q.room ? 4 : 0) + swapped });\n    }\n  }\n  return out.sort((a, b) => a.moved - b.moved || a.cost - b.cost);\n}\n\nconst value = p => p.reduce((s, c) => c ? s + (c.moved ? 1e6 : 0) + c.cost : s + 1e9, 0);\nconst sound = (p, w) => p.every((a, i) => p.every((b, j) => j <= i || !a || !b || !clash(a, b, w)));\n\n// Quick search: take some appointments out and put them back better. Finds good repairs, proves nothing.\nfunction sketch(opts, w, fixed, until, seed = 1) {\n  const n = opts.length, rnd = k => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff, (seed >>> 8) % k);\n  const cur = Array(n).fill(null), fits = c => cur.every(b => !b || !clash(c, b, w));\n  const place = (i, loose) => { for (const c of opts[i]) if (fits(c) && (!loose || rnd(4) || c === opts[i].at(-1))) { cur[i] = c; return; } };\n  const order = [...Array(n).keys()].sort((a, b) => fixed.has(b) - fixed.has(a) || opts[a].filter(c => !c.moved).length - opts[b].filter(c => !c.moved).length);\n  for (const i of order) { const c = opts[i].find(c => !c.moved && fits(c)); if (c) cur[i] = c; }\n  for (const i of order) if (!cur[i] && !fixed.has(i)) place(i, false);\n  let best = [...cur], bestV = value(cur), now = bestV;\n  const loose = [...Array(n).keys()].filter(i => !fixed.has(i));\n  for (let round = 0; Date.now() < until && loose.length; round++) {\n    if (bestV < 1e6) break; // nobody moves and nobody is missing\n    const keep = [...cur], out = new Set(loose.filter(i => !cur[i] || (cur[i].moved && rnd(2))));\n    // whoever stands in the way of a wish has to step aside\n    const pool = [...out], hot = pool.length ? pool[rnd(pool.length)] : loose[rnd(loose.length)];\n    const wish = opts[hot].length ? opts[hot][Math.min(rnd(opts[hot].length), rnd(opts[hot].length), rnd(opts[hot].length))] : null;\n    if (wish) for (const i of loose) if (cur[i] && i !== hot && clash(wish, cur[i], w)) out.add(i);\n    out.add(hot);\n    for (let k = rnd(3); k > 0; k--) out.add(loose[rnd(loose.length)]);\n    for (const i of out) cur[i] = null;\n    if (wish && fits(wish)) { cur[hot] = wish; out.delete(hot); }\n    const list = [...out].map(i => [rnd(1000) + opts[i].length * 3, i]).sort((a, b) => a[0] - b[0]);\n    for (const [, i] of list) place(i, rnd(3) === 0);\n    const v = value(cur);\n    if (v <= now || rnd(400) === 0) now = v; else { cur.length = 0; cur.push(...keep); }\n    if (v < bestV) { bestV = v; best = [...cur]; }\n    if (round % 3000 === 2999) { cur.length = 0; cur.push(...best); now = bestV; }\n  }\n  return best;\n}\n\n// Complete search: is there a repair in which at most `limit` appointments get a new time or room?\n// Returns the closest one better than `best`, null if there is none, or undefined if the time ran out.\nfunction exact(opts, w, fixed, limit, best, until) {\n  const n = opts.length, stays = opts.map(o => o.filter(c => !c.moved)), moves = opts.map(o => o.filter(c => c.moved));\n  const set = Array(n).fill(null);\n  let late = false, steps = 0, found = null, top = best ? best.reduce((s, c) => s + c.cost, 0) : Infinity;\n  const free = (i, c) => { for (let j = 0; j < n; j++) if (set[j] && j !== i && clash(c, set[j], w)) return false; return true; };\n  (function go(used, cost) {\n    if (++steps && Date.now() > until) late = true;\n    if (late || cost >= top) return;\n    const need = [];\n    let open = -1, openList = null;\n    for (let j = 0; j < n; j++) if (!set[j]) {\n      const l = stays[j].filter(c => free(j, c));\n      if (!l.length) { if (fixed.has(j)) return; need.push(j); if (used + need.length > limit) return; }\n      else if (!openList || l.length < openList.length) { open = j; openList = l; }\n    }\n    if (need.length) { // whoever has the fewest places left goes first\n      let pick = -1, list = null;\n      for (const j of need) { const l = moves[j].filter(c => free(j, c)); if (!list || l.length < list.length) { list = l; pick = j; } if (!l.length) return; }\n      for (const c of list) { if (cost + c.cost >= top) break; set[pick] = c; go(used + 1, cost + c.cost); set[pick] = null; if (late) return; }\n      return;\n    }\n    if (open < 0) { found = [...set]; top = cost; return; }\n    // Everybody left could stay beside the decided ones. If they also get along with each other, this branch is finished.\n    const rest = set.map((c, j) => c ?? stays[j].find(q => free(j, q))), pair = [];\n    outer: for (let i = 0; i < n; i++) if (!set[i]) for (let j = i + 1; j < n; j++) if (!set[j] && clash(rest[i], rest[j], w)) { pair.push(i, j); break outer; }\n    const total = rest.reduce((s, c) => s + c.cost, 0);\n    if (!pair.length && total < top) { found = rest; top = total; }\n    // Appointments that stay in any case and disturb nobody need no branching.\n    const loud = pair.length ? pair[0] : rest.findIndex((c, j) => !set[j] && c.cost > 0);\n    if (loud < 0) return;\n    for (const c of opts[loud]) {\n      if (c.moved && (fixed.has(loud) || used >= limit)) break;\n      if (!free(loud, c)) continue;\n      set[loud] = c; go(used + c.moved, cost + c.cost); set[loud] = null;\n      if (late) return;\n    }\n  })(0, 0);\n  return found ?? (late ? undefined : null);\n}\n\n// Reasons that rule out every complete repair, found without searching.\nfunction dead(plan, opts, w) {\n  const none = opts.map((o, i) => o.length ? -1 : i).filter(i => i >= 0);\n  return none;\n}\n\n// The whole answer: {plan (null = no place found), count, atLeast, proven, open:[index], alone:[index], closest}\nfunction repair(plan, w, { quick = 1500, ms = 8000 } = {}) {\n  const t0 = Date.now(), past = new Set(w.past), fixed = new Set([...w.fixed, ...past]), all = plan.map((q, i) => choices(q, w, past.has(i)));\n  const opts = all.map((o, i) => fixed.has(i) ? o.filter(c => !c.moved) : o), alone = dead(plan, opts, w);\n  const live = opts.map((o, i) => alone.includes(i) ? null : i).filter(i => i !== null), sub = live.map(i => opts[i]), subFixed = new Set(live.map((i, k) => fixed.has(i) ? k : -1).filter(k => k >= 0));\n  let got = sketch(sub, w, subFixed, t0 + quick);\n  let open = got.filter(c => !c).length, count = got.filter(c => c?.moved).length, atLeast = 0, proven = false, closest = false, never = false;\n  const until = t0 + quick + ms, cap = open ? live.length : count;\n  for (let k = 0; k <= cap; k++) {\n    const full = !open && k === count, r = exact(sub, w, subFixed, k, full ? got : null, until);\n    if (r === undefined) break;\n    if (r) { got = r; open = 0; count = k; atLeast = k; proven = true; closest = Date.now() < until; break; }\n    if (full) { proven = true; closest = true; break; }\n    atLeast = k + 1;\n    if (k === cap) never = true; // even with everybody moving there is no complete repair\n  }\n  const out = plan.map(() => null);\n  live.forEach((i, k) => { out[i] = got[k]; });\n  return { plan: out, count, atLeast: Math.min(atLeast, open ? Infinity : count), proven: proven && !open, closest, open: live.filter((i, k) => !got[k]), alone, never: never || alone.length > 0, ms: Date.now() - t0 };\n}\n\n// Which appointments of the plan as it stands cannot take place, and why.\nfunction broken(plan, w) {\n  const out = [], past = new Set(w.past);\n  plan = plan.map((q, i) => ({ ...q, past: past.has(i) }));\n  plan.forEach((q, i) => {\n    const e = q.start + q.len;\n    if (!q.past) {\n    for (const p of q.staff) if (w.away.some(a => a.who === p && over(q.start, e, a.from, a.to, 0))) out.push({ i, why: \"staff\", who: p });\n    q.cands.forEach((p, k) => { if (w.away.some(a => a.who === p && over(q.start - leadOf(q, k), e, a.from, a.to, 0))) out.push({ i, why: \"cand\", who: p }); });\n    if (w.shut.some(s => s.room === q.room && over(q.start, e, s.from, s.to, 0))) out.push({ i, why: \"room\", who: q.room });\n    }\n    for (let j = i + 1; j < plan.length; j++) {\n      const b = plan[j]; if (!clash(q, b, w)) continue;\n      const room = q.room && q.room === b.room && over(q.start, e, b.start, b.start + b.len, 0), staff = q.staff.find(p => b.staff.includes(p) && over(q.start, e, b.start, b.start + b.len, w.gap));\n      out.push({ i, j, why: \"double\", who: room ? q.room : staff ?? q.cands.find(p => b.cands.includes(p) || b.staff.includes(p)) ?? b.cands.find(p => q.staff.includes(p)) });\n    }\n  });\n  return out;\n}\n\n// The simple way: one broken appointment after the other goes to the nearest free place, nobody else is touched.\nfunction byHand(plan, w) {\n  const opts = plan.map(q => choices(q, w)), out = opts.map(o => o.find(c => !c.moved && !c.swapped) ?? null);\n  let count = 0;\n  for (let i = 0; i < plan.length; i++) if (!out[i]) {\n    const c = opts[i].find(c => out.every(b => !b || !clash(c, b, w)));\n    if (!c) return { plan: null };\n    out[i] = c; count += c.moved;\n  }\n  return { plan: out, count };\n}\n\n";
+// PlanRetter engine: repair an appointment plan with the fewest changed appointments.
+// Times are minutes (day * 1440 + minute). Appointment: {start, len, lead, room, staff:[name], cands:[name]}.
+// lead: minutes before the start in which only the candidate is busy (preparation).
+// world: {step, windows:[[from, to]], gap, rest, rooms:[name], away:[{who, from, to}], shut:[{room, from, to}],
+//         now, fixed:[index], past:[index]}. away can carry subs:[names] for this absence. gap: pause of staff, rest: pause of a candidate between two appointments.
+
+const over = (a0, a1, b0, b1, gap) => a0 < b1 + gap && b0 < a1 + gap;
+
+const leadOf = (q, k) => q.leads?.[k] ?? q.lead; // in a group everybody has their own preparation
+
+function clash(a, b, w) {
+  if (a.past && b.past) return false; // both are over, nothing to repair
+  if (!over(a.start - a.lead, a.start + a.len, b.start - b.lead, b.start + b.len, Math.max(w.gap, w.rest))) return false;
+  const ea = a.start + a.len, eb = b.start + b.len;
+  if (a.room && a.room === b.room && over(a.start, ea, b.start, eb, 0)) return true;
+  if (a.staff.some(p => b.staff.includes(p)) && over(a.start, ea, b.start, eb, w.gap)) return true;
+  // a teacher can be somebody else's parent or candidate
+  if (a.cands.some((p, k) => b.staff.includes(p) && over(a.start - leadOf(a, k), ea, b.start, eb, w.gap))) return true;
+  if (b.cands.some((p, k) => a.staff.includes(p) && over(b.start - leadOf(b, k), eb, a.start, ea, w.gap))) return true;
+  return a.cands.some((p, k) => { const l = b.cands.indexOf(p); return l >= 0 && over(a.start - leadOf(a, k), ea, b.start - leadOf(b, l), eb, w.rest); });
+}
+
+// Everything appointment q can become without looking at the others: nearest first, unmoved ones at the front.
+// What is over has exactly one form: the one it had.
+function choices(q, w, past) {
+  const base = { start: q.start, len: q.len, lead: q.lead, leads: q.leads, room: q.room, staff: q.staff, cands: q.cands, swapped: 0, moved: false, cost: 0 };
+  if (past) return [{ ...base, past: true }];
+  const out = [], starts = new Set([q.start]), gone = (who, a, b) => w.away.filter(x => x.who === who && over(a, b, x.from, x.to, 0));
+  for (const [a, b] of w.windows) for (let t = a; t + q.len <= b; t += w.step) starts.add(t);
+  for (const start of starts) {
+    const end = start + q.len;
+    if (start !== q.start && start - q.lead < w.now) continue;
+    if (q.cands.some((p, k) => gone(p, start - leadOf(q, k), end).length)) continue;
+    const rooms = (q.room ? [q.room, ...w.rooms.filter(r => r !== q.room)] : [q.room]).filter(r => !w.shut.some(s => s.room === r && over(start, end, s.from, s.to, 0)));
+    if (!rooms.length) continue;
+    // a substitute steps in only where the person is missing, and only the one named for that absence
+    let teams = [[]];
+    for (const who of q.staff) {
+      const miss = gone(who, start, end), can = miss.length ? [...new Set(miss.flatMap(x => x.subs ?? w.subs?.[who] ?? []))].filter(s => !gone(s, start, end).length && !q.cands.includes(s) && !q.staff.includes(s)) : [who];
+      teams = teams.flatMap(t => can.filter(s => !t.includes(s)).map(s => [...t, s]));
+      if (teams.length > 300) throw new RangeError("teams");
+    }
+    const shift = Math.abs(start - q.start), day = Math.floor(start / 1440) !== Math.floor(q.start / 1440);
+    for (const staff of teams) for (const room of rooms) {
+      const swapped = staff.filter((s, k) => s !== q.staff[k]).length;
+      out.push({ ...base, start, room, staff, swapped, moved: start !== q.start || room !== q.room, cost: (day ? 600 : 0) + Math.min(shift, 600) + (room !== q.room ? 4 : 0) + swapped });
+    }
+  }
+  return out.sort((a, b) => a.moved - b.moved || a.cost - b.cost);
+}
+
+const value = p => p.reduce((s, c) => c ? s + (c.moved ? 1e6 : 0) + c.cost : s + 1e9, 0);
+const sound = (p, w) => p.every((a, i) => p.every((b, j) => j <= i || !a || !b || !clash(a, b, w)));
+
+// Quick search: take some appointments out and put them back better. Finds good repairs, proves nothing.
+function sketch(opts, w, fixed, until, seed = 1) {
+  const n = opts.length, rnd = k => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff, (seed >>> 8) % k);
+  const cur = Array(n).fill(null), fits = c => cur.every(b => !b || !clash(c, b, w));
+  const place = (i, loose) => { for (const c of opts[i]) if (fits(c) && (!loose || rnd(4) || c === opts[i].at(-1))) { cur[i] = c; return; } };
+  const order = [...Array(n).keys()].sort((a, b) => fixed.has(b) - fixed.has(a) || opts[a].filter(c => !c.moved).length - opts[b].filter(c => !c.moved).length);
+  for (const i of order) { const c = opts[i].find(c => !c.moved && fits(c)); if (c) cur[i] = c; }
+  for (const i of order) if (!cur[i] && !fixed.has(i)) place(i, false);
+  let best = [...cur], bestV = value(cur), now = bestV;
+  const loose = [...Array(n).keys()].filter(i => !fixed.has(i));
+  for (let round = 0; Date.now() < until && loose.length; round++) {
+    if (bestV < 1e6) break; // nobody moves and nobody is missing
+    const keep = [...cur], out = new Set(loose.filter(i => !cur[i] || (cur[i].moved && rnd(2))));
+    // whoever stands in the way of a wish has to step aside
+    const pool = [...out], hot = pool.length ? pool[rnd(pool.length)] : loose[rnd(loose.length)];
+    const wish = opts[hot].length ? opts[hot][Math.min(rnd(opts[hot].length), rnd(opts[hot].length), rnd(opts[hot].length))] : null;
+    if (wish) for (const i of loose) if (cur[i] && i !== hot && clash(wish, cur[i], w)) out.add(i);
+    out.add(hot);
+    for (let k = rnd(3); k > 0; k--) out.add(loose[rnd(loose.length)]);
+    for (const i of out) cur[i] = null;
+    if (wish && fits(wish)) { cur[hot] = wish; out.delete(hot); }
+    const list = [...out].map(i => [rnd(1000) + opts[i].length * 3, i]).sort((a, b) => a[0] - b[0]);
+    for (const [, i] of list) place(i, rnd(3) === 0);
+    const v = value(cur);
+    if (v <= now || rnd(400) === 0) now = v; else { cur.length = 0; cur.push(...keep); }
+    if (v < bestV) { bestV = v; best = [...cur]; }
+    if (round % 3000 === 2999) { cur.length = 0; cur.push(...best); now = bestV; }
+  }
+  return best;
+}
+
+// Complete search: is there a repair in which at most `limit` appointments get a new time or room?
+// Returns the closest one better than `best`, null if there is none, or undefined if the time ran out.
+function exact(opts, w, fixed, limit, best, until) {
+  const n = opts.length, stays = opts.map(o => o.filter(c => !c.moved)), moves = opts.map(o => o.filter(c => c.moved));
+  const set = Array(n).fill(null);
+  let late = false, steps = 0, found = null, top = best ? best.reduce((s, c) => s + c.cost, 0) : Infinity;
+  const free = (i, c) => { for (let j = 0; j < n; j++) if (set[j] && j !== i && clash(c, set[j], w)) return false; return true; };
+  (function go(used, cost) {
+    if (++steps && Date.now() > until) late = true;
+    if (late || cost >= top) return;
+    const need = [];
+    let open = -1, openList = null;
+    for (let j = 0; j < n; j++) if (!set[j]) {
+      const l = stays[j].filter(c => free(j, c));
+      if (!l.length) { if (fixed.has(j)) return; need.push(j); if (used + need.length > limit) return; }
+      else if (!openList || l.length < openList.length) { open = j; openList = l; }
+    }
+    if (need.length) { // whoever has the fewest places left goes first
+      let pick = -1, list = null;
+      for (const j of need) { const l = moves[j].filter(c => free(j, c)); if (!list || l.length < list.length) { list = l; pick = j; } if (!l.length) return; }
+      for (const c of list) { if (cost + c.cost >= top) break; set[pick] = c; go(used + 1, cost + c.cost); set[pick] = null; if (late) return; }
+      return;
+    }
+    if (open < 0) { found = [...set]; top = cost; return; }
+    // Everybody left could stay beside the decided ones. If they also get along with each other, this branch is finished.
+    const rest = set.map((c, j) => c ?? stays[j].find(q => free(j, q))), pair = [];
+    outer: for (let i = 0; i < n; i++) if (!set[i]) for (let j = i + 1; j < n; j++) if (!set[j] && clash(rest[i], rest[j], w)) { pair.push(i, j); break outer; }
+    const total = rest.reduce((s, c) => s + c.cost, 0);
+    if (!pair.length && total < top) { found = rest; top = total; }
+    // Appointments that stay in any case and disturb nobody need no branching.
+    const loud = pair.length ? pair[0] : rest.findIndex((c, j) => !set[j] && c.cost > 0);
+    if (loud < 0) return;
+    for (const c of opts[loud]) {
+      if (c.moved && (fixed.has(loud) || used >= limit)) break;
+      if (!free(loud, c)) continue;
+      set[loud] = c; go(used + c.moved, cost + c.cost); set[loud] = null;
+      if (late) return;
+    }
+  })(0, 0);
+  return found ?? (late ? undefined : null);
+}
+
+// Reasons that rule out every complete repair, found without searching.
+function dead(plan, opts, w) {
+  const none = opts.map((o, i) => o.length ? -1 : i).filter(i => i >= 0);
+  return none;
+}
+
+// The whole answer: {plan (null = no place found), count, atLeast, proven, open:[index], alone:[index], closest}
+function repair(plan, w, { quick = 1500, ms = 8000 } = {}) {
+  const t0 = Date.now(), past = new Set(w.past), fixed = new Set([...w.fixed, ...past]), all = plan.map((q, i) => choices(q, w, past.has(i)));
+  const opts = all.map((o, i) => fixed.has(i) ? o.filter(c => !c.moved) : o), alone = dead(plan, opts, w);
+  const live = opts.map((o, i) => alone.includes(i) ? null : i).filter(i => i !== null), sub = live.map(i => opts[i]), subFixed = new Set(live.map((i, k) => fixed.has(i) ? k : -1).filter(k => k >= 0));
+  let got = sketch(sub, w, subFixed, t0 + quick);
+  let open = got.filter(c => !c).length, count = got.filter(c => c?.moved).length, atLeast = 0, proven = false, closest = false, never = false;
+  const until = t0 + quick + ms, cap = open ? live.length : count;
+  for (let k = 0; k <= cap; k++) {
+    const full = !open && k === count, r = exact(sub, w, subFixed, k, full ? got : null, until);
+    if (r === undefined) break;
+    if (r) { got = r; open = 0; count = k; atLeast = k; proven = true; closest = Date.now() < until; break; }
+    if (full) { proven = true; closest = true; break; }
+    atLeast = k + 1;
+    if (k === cap) never = true; // even with everybody moving there is no complete repair
+  }
+  const out = plan.map(() => null);
+  live.forEach((i, k) => { out[i] = got[k]; });
+  return { plan: out, count, atLeast: Math.min(atLeast, open ? Infinity : count), proven: proven && !open, closest, open: live.filter((i, k) => !got[k]), alone, never: never || alone.length > 0, ms: Date.now() - t0 };
+}
+
+// Which appointments of the plan as it stands cannot take place, and why.
+function broken(plan, w) {
+  const out = [], past = new Set(w.past);
+  plan = plan.map((q, i) => ({ ...q, past: past.has(i) }));
+  plan.forEach((q, i) => {
+    const e = q.start + q.len;
+    if (!q.past) {
+    for (const p of q.staff) if (w.away.some(a => a.who === p && over(q.start, e, a.from, a.to, 0))) out.push({ i, why: "staff", who: p });
+    q.cands.forEach((p, k) => { if (w.away.some(a => a.who === p && over(q.start - leadOf(q, k), e, a.from, a.to, 0))) out.push({ i, why: "cand", who: p }); });
+    if (w.shut.some(s => s.room === q.room && over(q.start, e, s.from, s.to, 0))) out.push({ i, why: "room", who: q.room });
+    }
+    for (let j = i + 1; j < plan.length; j++) {
+      const b = plan[j]; if (!clash(q, b, w)) continue;
+      const room = q.room && q.room === b.room && over(q.start, e, b.start, b.start + b.len, 0), staff = q.staff.find(p => b.staff.includes(p) && over(q.start, e, b.start, b.start + b.len, w.gap));
+      out.push({ i, j, why: "double", who: room ? q.room : staff ?? q.cands.find(p => b.cands.includes(p) || b.staff.includes(p)) ?? b.cands.find(p => q.staff.includes(p)) });
+    }
+  });
+  return out;
+}
+
+// The simple way: one broken appointment after the other goes to the nearest free place, nobody else is touched.
+function byHand(plan, w) {
+  const opts = plan.map(q => choices(q, w)), out = opts.map(o => o.find(c => !c.moved && !c.swapped) ?? null);
+  let count = 0;
+  for (let i = 0; i < plan.length; i++) if (!out[i]) {
+    const c = opts[i].find(c => out.every(b => !b || !clash(c, b, w)));
+    if (!c) return { plan: null };
+    out[i] = c; count += c.moved;
+  }
+  return { plan: out, count };
+}
+
+
+// Reads a pasted plan (Excel, CSV), guesses the columns, writes changes back into the same cells.
+
+const ROLES = ["skip", "date", "start", "end", "dur", "prep", "lead", "cand", "first", "staff", "room"];
+
+function cells(text) {
+  text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const head = text.split("\n").find(l => l.trim()) ?? "", count = c => head.split(c).length;
+  const sep = head.includes("\t") ? "\t" : count(";") >= count(",") ? ";" : ",";
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  for (let i = 0; i <= text.length; i++) {
+    const c = text[i];
+    if (quoted && c !== undefined) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else cell += c; }
+    else if (c === '"' && !cell.trim()) { quoted = true; cell = ""; }
+    else if (c === sep || c === "\n" || c === undefined) { row.push(cell.trim()); cell = ""; if (c !== sep) { if (row.some(Boolean)) rows.push(row); row = []; } }
+    else cell += c;
+  }
+  const w = Math.max(0, ...rows.map(r => r.length));
+  return rows.map(r => [...r, ...Array(w - r.length).fill("")]);
+}
+
+const CLOCK = /(?<![\d.:])([01]?\d|2[0-3])[:.]([0-5]\d)(:[0-5]\d)?(?![\d:.]|\s*[ap]\.?m\b)|(?<![\d.:])([01]?\d|2[0-3])(?=\s*(?:Uhr|h)\b)/gi;
+const DATE = /\d{4}-\d\d?-\d\d?|\d\d?\.\s*\d\d?\.(?:\s*\d{4}|\s*\d\d(?![\d:.]))?/;
+const dateIn = s => String(s).match(DATE)?.[0] ?? "";
+const clocks = s => [...String(s).matchAll(CLOCK)].map(m => 60 * +(m[1] ?? m[4]) + +(m[2] ?? 0));
+function minutes(s) { const c = clocks(s); if (c.length) return c[0]; return NaN; }
+const lasting = s => { let m = String(s).trim().match(/^(\d{1,3})(?:\s*(?:min\.?|minuten|\'))?$/i); if (m) return +m[1]; m = String(s).trim().match(/^(\d\d?):([0-5]\d)(?::00)?(?:\s*(?:h|std\.?))?$/i); return m ? 60 * +m[1] + +m[2] : NaN; };
+const clock = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+// puts new times into the cell, everything else in it stays
+function retime(cell, times) {
+  let k = 0;
+  return String(cell).replace(CLOCK, (m, h, mi, sec, bare) => {
+    if (k >= times.length) return m;
+    const t = times[k++], hour = String(Math.floor(t / 60) % 24), pad = (h ?? bare).length === 2 ? hour.padStart(2, "0") : hour;
+    return h === undefined ? pad + (t % 60 ? ":" + String(t % 60).padStart(2, "0") : "") : pad + m[h.length] + String(t % 60).padStart(2, "0") + (sec ?? "");
+  });
+}
+
+function guess(rows) {
+  const [head, ...body] = rows, used = new Set();
+  const roles = head.map((h, i) => {
+    const s = h.toLowerCase(), some = body.map(r => r[i]).filter(Boolean), time = some.length && some.filter(v => clocks(v).length).length >= some.length * 0.6;
+    const one = r => { if (used.has(r)) return "skip"; used.add(r); return r; };
+    if (/vorber|prep/.test(s)) return time && !some.every(v => lasting(v) < 180) ? one("prep") : some.length && some.every(v => lasting(v) >= 0) ? one("lead") : "skip";
+    if (/dauer|minuten|duration/.test(s)) return one("dur");
+    if (/^(prüfungs)?(datum|tag|date|day)\b/.test(s)) return one("date");
+    if (time && /ende|bis|end\b|until/.test(s) && !/beginn|von|start/.test(s)) return one("end");
+    if (time) return used.has("start") ? one("end") : one("start");
+    if (/raum|room|zimmer|saal/.test(s)) return one("room");
+    if (/vorname|first ?name/.test(s) && !/prüfer|lehr/.test(s)) return one("first");
+    if (/prüfer|pruefer|lehr|vorsitz|protokoll|beisitz|examiner|teacher|kommission|berater|therapeut/.test(s)) return "staff";
+    if (/prüfling|pruefling|schüler|schueler|kandidat|candidate|student|teilnehm|eltern|kunde|patient|^(nach)?name$|^familie/.test(s)) return "cand";
+    return "skip";
+  });
+  return roles;
+}
+
+// Titles above the table: the first line that names a time column and people is the header.
+function headline(rows) {
+  for (let k = 0; k < Math.min(8, rows.length - 1); k++) { const g = guess(rows.slice(k)); if (g.includes("start") && (g.includes("staff") || g.includes("cand"))) return k; }
+  return 0;
+}
+
+const names = s => String(s).split(/\s*[;/+&\n]\s*/).map(v => v.replace(/\s+/g, " ").trim()).filter(v => v && !/^[-–.]+$/.test(v));
+const dayKey = s => { let m = s.match(/(\d{4})-(\d\d?)-(\d\d?)/); if (m) return +m[1] * 10000 + +m[2] * 100 + +m[3]; m = s.match(/(\d\d?)\.\s*(\d\d?)\.\s*(\d{2,4})?/); return m ? (m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : 0) * 10000 + +m[2] * 100 + +m[1] : NaN; };
+
+// rows (with header) and roles -> {plan, days, faults}. plan[i] also has rows: [row numbers], day.
+// group: rows with the same time, room and staff are one appointment (null: not decided yet, twins counts them)
+function read(rows, roles, len = 0, group = false) {
+  const body = rows.slice(1), col = r => roles.indexOf(r), cols = r => roles.map((q, i) => q === r ? i : -1).filter(i => i >= 0), faults = [];
+  const inside = col("date") < 0 && col("start") >= 0 && body.some(r => dateIn(r[col("start")])), dayOf = r => inside ? dateIn(r[col("start")]) : col("date") < 0 ? "" : r[col("date")]; // date and time can share a cell
+  const raw = [...new Set(body.map(dayOf))].filter(Boolean), years = [...new Set(raw.map(l => Math.floor(dayKey(l) / 10000)).filter(y => y > 0))];
+  const dayId = l => { const k = dayKey(l); return Number.isNaN(k) ? l.toLowerCase().replace(/\s+/g, " ") : k < 10000 && years.length === 1 ? k + years[0] * 10000 : k; }; // 1.7.2026 and 01.07.2026 are one day
+  const labels = raw.filter((l, i) => raw.findIndex(m => dayId(m) === dayId(l)) === i), alone = new Set(body.flatMap(r => cols("staff").flatMap(i => names(r[i]))).filter(n => !n.includes(",")));
+  const crew = s => names(s).flatMap(n => { const l = n.split(/\s*,\s*/); return l.length > 1 && l.some(v => alone.has(v)) ? l.filter(Boolean) : [n]; }); // "Roth, Kaya" is two people if Roth also stands alone somewhere
+  if (labels.every(l => !Number.isNaN(dayKey(l)))) labels.sort((a, b) => dayKey(a) - dayKey(b));
+  if (!labels.length) labels.push("");
+  const plan = [], seen = new Map();
+  let label = labels[0], twins = 0;
+  body.forEach((r, k) => {
+    const line = k + 2, fault = f => faults.push({ line, f, row: k + 1 });
+    if (dayOf(r)) label = dayOf(r); // an empty cell under a date means the same day
+    const c = clocks(r[col("start")] ?? ""), from = c[0] ?? NaN;
+    const to = col("end") >= 0 && r[col("end")] ? minutes(r[col("end")]) : c.length > 1 ? c[1] : from + (col("dur") >= 0 && r[col("dur")] ? lasting(r[col("dur")]) : len);
+    const given = col("first") >= 0 ? r[col("first")] : "", cands = cols("cand").flatMap(i => names(r[i])).map((n, i) => given && !i ? `${given} ${n}` : n), staff = [...new Set(cols("staff").flatMap(i => crew(r[i])))], room = col("room") >= 0 ? r[col("room")].replace(/\s+/g, " ") : "";
+    if (!cands.length && !staff.length && Number.isNaN(from)) return; // a heading or an empty line
+    if (Number.isNaN(from)) return fault("start");
+    if (!(to > from)) return fault("end");
+    if (!staff.length && !cands.length) return; // a break
+    const prep = col("prep") >= 0 && r[col("prep")] ? minutes(r[col("prep")]) : col("lead") >= 0 && r[col("lead")] ? from - lasting(r[col("lead")]) : from, day = labels.findIndex(l => dayId(l) === dayId(label));
+    if (!(prep <= from)) return fault("prep");
+    const q = { start: day * 1440 + from, len: to - from, lead: from - prep, leads: cands.map(() => from - prep), room, staff, cands, rows: [k + 1] };
+    // two candidates in the same room, at the same time, with the same people: one appointment
+    const key = JSON.stringify([q.start, q.len, room, [...staff].sort()]), twin = room && staff.length ? seen.get(key) : null;
+    if (twin) twins++;
+    if (twin && group) { cands.forEach(c => { if (!twin.cands.includes(c)) { twin.cands.push(c); twin.leads.push(q.lead); } }); twin.lead = Math.max(twin.lead, q.lead); twin.rows.push(k + 1); return; }
+    if (!twin) seen.set(key, q); plan.push(q);
+  });
+  return { plan, days: labels, faults, twins };
+}
+
+// Suggestions for the hours, the pause and the grid
+function frame(plan) {
+  const of = q => q.start % 1440, from = Math.min(...plan.map(of)), to = Math.max(...plan.map(q => of(q) + q.len));
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  let step = plan.reduce((g, q) => gcd(g, of(q) - from), 0) || 30;
+  if (step < 5) step = 5;
+  if (step > 30) step = step % 30 ? step % 15 ? 5 : 15 : 30;
+  const busy = plan.map(q => [of(q), of(q) + q.len]).sort((a, b) => a[0] - b[0]);
+  let end = from, pause = null;
+  for (const [a, b] of busy) { if (a - end >= 30 && a > 660 && end < 870 && (!pause || a - end > pause[1] - pause[0])) pause = [end, a]; end = Math.max(end, b); }
+  return { from, to, step, pause };
+}
+
+// Names in a cell replaced all at once (A by B and B by C), separators stay. A whole cell may be "Lenz, Uwe".
+function swapNames(cell, map) {
+  const own = v => v.replace(/\s+/g, " ").trim(), same = v => map.has(own(v));
+  for (const cut of [/(\s*[;\/+&\n]\s*)/, /(\s*[;\/+&\n,]\s*)/]) { const l = cell.split(cut); if (l.some(same)) return l.map(v => map.get(own(v)) ?? v).join(""); }
+  return cell;
+}
+
+// The table with the new plan in it and a last column saying what is new. out[i] null: no place, the row keeps its old entry.
+function write(rows, roles, plan, out, days, faults = []) {
+  const next = rows.map(r => [...r]), col = r => roles.indexOf(r);
+  let label = null;
+  const shown = rows.map((r, k) => { if (k && col("date") >= 0) { if (r[col("date")]) label = r[col("date")]; return label; } return null; });
+  plan.forEach((q, i) => {
+    const n = out[i]; if (!n) return;
+    for (const k of q.rows) {
+      const r = next[k], t = n.start % 1440;
+      if (n.start !== q.start) {
+        r[col("start")] = retime(r[col("start")], [t, t + n.len]);
+        if (col("end") >= 0 && r[col("end")]) r[col("end")] = retime(r[col("end")], [t + n.len]);
+        if (col("prep") >= 0 && r[col("prep")]) { const own = minutes(rows[k][col("start")]) - minutes(rows[k][col("prep")]); r[col("prep")] = retime(r[col("prep")], [t - own]); }
+      }
+      if (n.room !== q.room) r[col("room")] = n.room;
+      if (n.swapped) roles.forEach((role, c) => { if (role === "staff") r[c] = swapNames(r[c], new Map(q.staff.map((p, s) => [p, n.staff[s]]).filter(([p, s]) => p !== s))); });
+    }
+  });
+  if (col("date") < 0) plan.forEach((q, i) => { const n = out[i]; if (n && Math.floor(n.start / 1440) !== Math.floor(q.start / 1440)) for (const k of q.rows) for (const c of ["start", "end", "prep"].map(col)) if (c >= 0) next[k][c] = next[k][c].replace(DATE, days[Math.floor(n.start / 1440)]); });
+  // empty date cells depend on the row above, so all of them are filled as soon as a day changes
+  if (col("date") >= 0 && plan.some((q, i) => out[i] && Math.floor(out[i].start / 1440) !== Math.floor(q.start / 1440))) {
+    next.forEach((r, k) => { if (k) r[col("date")] = shown[k] ?? ""; });
+    plan.forEach((q, i) => { if (out[i]) for (const k of q.rows) next[k][col("date")] = days[Math.floor(out[i].start / 1440)]; });
+  }
+  if (rows[0].at(-1) === "Änderung") next.forEach((r, k) => { if (k) r[r.length - 1] = ""; }); else next.forEach((r, k) => r.push(k ? "" : "Änderung")); // a second repair starts from the first one
+  plan.forEach((q, i) => { const n = out[i], note = !n ? "OHNE PLATZ" : [n.moved ? "neu" : "", n.swapped ? "Ersatz" : ""].filter(Boolean).join(", "); for (const k of q.rows) next[k][next[k].length - 1] = note; });
+  for (const f of faults) next[f.row][next[f.row].length - 1] = "NICHT GEPRÜFT";
+  return next;
+}
+const csv = rows => "\uFEFF" + rows.map(r => r.map(v => /[";\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v).join(";")).join("\r\n");
+const tsv = rows => rows.map(r => r.map(v => /["\t\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v).join("\t")).join("\n");
+
+
+// Page. build_single.mjs joins core.js, table.js and this file; the engine also runs as text in a worker.
+const DEMO = `Vorbereitung;Beginn;Ende;Prüfling;Fach;Prüfer;Vorsitz;Protokoll;Raum
+07:30;08:00;08:30;Hugo P.;Mathe;Ilic;Celik;Farah;A 101
+07:30;08:00;08:30;Emil S.;Biologie;Krause;Ehlers;Jung;A 102
+08:00;08:30;09:00;Jonas R.;Mathe;Ilic;Hansen;Celik;A 101
+08:00;08:30;09:00;Milan V.;Biologie;Ehlers;Brandt;Farah;A 102
+08:30;09:00;09:30;Amira B.;Englisch;Jung;Ilic;Krause;A 102
+08:30;09:00;09:30;Quirin Z.;Deutsch;Hansen;Dorn;Gruber;A 103
+09:00;09:30;10:00;Clara W.;Englisch;Dorn;Brandt;Gruber;A 102
+09:00;09:30;10:00;Karim H.;Mathe;Ilic;Hansen;Ehlers;A 103
+09:30;10:00;10:30;Fatma Y.;Deutsch;Brandt;Dorn;Ilic;A 102
+09:30;10:00;10:30;Rana E.;Englisch;Jung;Hansen;Gruber;A 103
+10:00;10:30;11:00;Greta L.;Physik;Gruber;Brandt;Dorn;A 102
+10:00;10:30;11:00;Lea T.;Mathe;Celik;Krause;Jung;A 103
+10:30;11:00;11:30;Ben K.;Physik;Gruber;Hansen;Krause;A 101
+10:30;11:00;11:30;Oskar G.;Mathe;Ilic;Farah;Dorn;A 103
+11:00;11:30;12:00;Nora F.;Biologie;Krause;Brandt;Hansen;A 101
+11:00;11:30;12:00;Tilda N.;Mathe;Celik;Gruber;Ilic;A 102
+11:00;11:30;12:00;Deniz A.;Englisch;Dorn;Ehlers;Jung;A 103
+11:30;12:00;12:30;Paula D.;Mathe;Ilic;Gruber;Celik;A 101
+11:30;12:00;12:30;Samuel O.;Biologie;Ehlers;Krause;Jung;A 102
+11:30;12:00;12:30;Ida M.;Deutsch;Hansen;Brandt;Dorn;A 103`;
+const ROLE = { skip: 'nicht nötig', date: 'Datum', start: 'Beginn', end: 'Ende', dur: 'Dauer in Minuten', prep: 'Beginn der Vorbereitung', lead: 'Minuten Vorbereitung', cand: 'Prüfling, Eltern, Kunde', first: 'Vorname des Prüflings', staff: 'Prüfer, Lehrkraft', room: 'Raum' };
+const $ = q => document.querySelector(q), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
+let intro = [], rows = [], roles = [], data = null, events = [], locks = new Set(), F = {}, asks = {}, clock25 = 0, worker = null, shown = null;
+
+// ---------- 1. the table ----------
+function take(text) {
+  $('#text').value = text; rows = cells(text); intro = rows.splice(0, headline(rows)); roles = rows.length > 1 ? guess(rows) : []; events = []; locks = new Set(); F = {}; asks = {};
+  $('#clear').hidden = !text.trim(); understand(true);
+}
+function understand(first) {
+  stopSearch(); clearResult(); $('#wrong').textContent = '';
+  const report = $('#report'), cols = $('#columns');
+  if (!$('#text').value.trim()) { rows = []; cols.innerHTML = report.innerHTML = ''; $('#rest').hidden = true; data = null; return; }
+  if (rows.length < 2) { cols.innerHTML = ''; report.innerHTML = '<p class="bad">Ich brauche eine Zeile mit Überschriften und darunter mindestens einen Termin.</p>'; $('#rest').hidden = true; data = null; return; }
+  if (first) cols.innerHTML = `<div class="cols">${rows[0].map((h, i) => `<label>${esc(h || 'Spalte ' + (i + 1))}<select data-col="${i}">${ROLES.map(r => `<option value="${r}"${r === roles[i] ? ' selected' : ''}>${ROLE[r]}</option>`).join('')}</select></label>`).join('')}</div><p class="hint">Bitte kurz prüfen, ob die Spalten richtig erkannt sind.</p>`;
+  const has = r => roles.includes(r), single = ['date', 'start', 'end', 'dur', 'prep', 'lead', 'first', 'room'].filter(r => roles.filter(q => q === r).length > 1), miss = [];
+  if (!has('start')) miss.push('Welche Spalte enthält den Beginn?');
+  if (!has('staff') && !has('cand')) miss.push('Welche Spalten enthalten Personen? Jeder Termin braucht eine eigene Zeile, eine Tabelle mit einer Spalte je Lehrkraft geht nicht.');
+  for (const r of single) miss.push(`„${ROLE[r]}“ darf nur einmal vorkommen.`);
+  data = miss.length ? null : read(rows, roles, +F.len || 0, asks.group === 'one');
+  const both = data ? [...new Set(data.plan.flatMap(q => q.cands))].filter(c => data.plan.some(q => q.staff.includes(c))) : [];
+  if (data) { data.open = []; if (asks.same === 'two') for (const q of data.plan) q.cands = q.cands.map(c => both.includes(c) ? c + ' (Prüfling)' : c); }
+  if (data && !data.plan.length && data.faults.every(f => f.f === 'end') && data.faults.length) { report.innerHTML = `<label class="hint">Wie viele Minuten dauert ein Termin? <input id="len" inputmode="numeric" style="width:6em" value="${esc(F.len ?? '')}"></label>`; $('#rest').hidden = true; return; }
+  const text = { start: 'Beginn nicht lesbar', end: 'Ende fehlt oder liegt nicht nach dem Beginn', prep: 'Vorbereitung nicht lesbar oder nach dem Beginn' };
+  const ask = (key, question, list) => { if (!asks[key]) data.open.push(question); return `<label class="ask">${question}<select data-ask="${key}"><option value="">Bitte wählen</option>${list.map(([v, s]) => `<option value="${v}"${asks[key] === v ? ' selected' : ''}>${s}</option>`).join('')}</select></label>`; };
+  report.innerHTML = miss.map(m => `<p class="bad">${m}</p>`).join('') + (data ? `<p>${many(data.plan.length, 'Termin', 'Termine')} gelesen${data.days.length > 1 ? ` an ${data.days.length} Tagen` : ''}.</p>` + (data.faults.length ? `<p class="bad">Nicht lesbar: ${data.faults.slice(0, 8).map(f => `Zeile ${f.line + intro.length} (${text[f.f]})`).join(', ')}${data.faults.length > 8 ? ' und ' + (data.faults.length - 8) + ' weitere' : ''}.</p>` + ask('faults', 'Was sind diese Zeilen?', [['skip', 'Keine Termine, weglassen']]) + '<p class="hint">Sind es Termine, bitte oben im Text berichtigen. Sonst könnte der neue Plan mit ihnen zusammenstoßen.</p>' : '')
+    + (data.twins ? ask('group', `${many(data.twins, 'Zeile hat', 'Zeilen haben')} dieselbe Zeit, denselben Raum und dieselben Lehrkräfte wie eine andere. Was ist das?`, [['one', 'Gruppe: zusammen ein Termin'], ['two', 'Versehentlich doppelt belegt']]) : '')
+    + (both.length ? ask('same', `${both.slice(0, 5).map(esc).join(', ')}${both.length > 5 ? ' und weitere' : ''}: steht als Lehrkraft und als Prüfling oder Eltern im Plan. Ist das dieselbe Person?`, [['one', 'Ja, dieselbe Person'], ['two', 'Nein, nur derselbe Name']]) : '') : '');
+  if (data && data.plan.length > 400) { report.innerHTML += '<p class="bad">Mehr als 400 Termine schafft PlanRetter nicht. Bitte nur die betroffenen Tage einfügen.</p>'; data = null; }
+  $('#rest').hidden = !data?.plan.length; if (!data?.plan.length) { data = null; return; }
+  const f = frame(data.plan), p = data.plan, crew = [...new Set(p.flatMap(q => q.staff))].sort((a, b) => a.localeCompare(b, 'de'));
+  report.innerHTML += `<p class="hint">${p.some(q => q.cands.length) ? '' : 'Keine Prüflinge oder Eltern erkannt, ihre Überschneidungen werden nicht geprüft. '}${crew.length ? `Erkannte Lehrkräfte (${crew.length}): ${crew.map(esc).join(' · ')}. Jede Person muss überall gleich geschrieben sein.` : 'Keine Lehrkräfte erkannt.'}</p>`;
+  F = { from: clock(f.from), to: clock(f.to), step: f.step, gap: 0, rest: 0, pFrom: f.pause ? clock(f.pause[0]) : '', pTo: f.pause ? clock(f.pause[1]) : '', more: '', now: '', nowDay: 0, len: F.len };
+  const all = k => [...new Set(p.flatMap(k))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'de'));
+  $('#people').innerHTML = all(q => [...q.staff, ...q.cands]).map(n => `<option value="${esc(n)}">`).join(''); $('#rooms').innerHTML = all(q => [q.room]).map(n => `<option value="${esc(n)}">`).join('');
+  if (!events.length) events = [{ kind: 'person', who: '', day: -1, from: '', to: '', subs: '' }];
+  locks = new Set(); drawEvents(); drawFrame(); drawLocks();
+}
+
+// ---------- 2. what happened ----------
+const dayPick = (at, v, any) => data.days.length < 2 ? '' : `<label>Tag<select data-at="${at}">${any ? `<option value="-1">alle Tage</option>` : ''}${data.days.map((d, i) => `<option value="${i}"${+v === i ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></label>`;
+const box = (label, at, v, more = '') => `<label>${label}<input data-at="${at}" value="${esc(v ?? '')}" ${more}></label>`;
+function drawEvents() {
+  $('#events').innerHTML = events.map((e, i) => `<div class="event${data.days.length > 1 ? ' days' : ''}">${box(e.kind === 'person' ? 'Wer fehlt?' : 'Welcher Raum ist gesperrt?', `events.${i}.who`, e.who, `list="${e.kind === 'person' ? 'people' : 'rooms'}" autocomplete="off"`)}${dayPick(`events.${i}.day`, e.day, true)}${box('von (leer: ganzer Tag)', `events.${i}.from`, e.from, 'placeholder="8:00"')}${box('bis', `events.${i}.to`, e.to, 'placeholder="10:00"')}${e.kind === 'person' ? box('Ersatz, falls vorhanden', `events.${i}.subs`, e.subs, 'placeholder="Name; Name" class="subsIn"').replace('<label>', '<label class="subs">') : '<span class="subs"></span>'}<button type="button" class="x" data-drop="${i}" aria-label="Eintrag entfernen">×</button></div>`).join('');
+}
+function drawFrame() {
+  $('#frame').innerHTML = box('Früheste Zeit', 'F.from', F.from) + box('Späteste Zeit', 'F.to', F.to) + box('Pause von', 'F.pFrom', F.pFrom) + box('Pause bis', 'F.pTo', F.pTo) + box('Raster in Minuten', 'F.step', F.step, 'inputmode="numeric"') + box('Pause zwischen zwei Terminen einer Lehrkraft (Min.)', 'F.gap', F.gap, 'inputmode="numeric"') + box('Pause zwischen zwei Terminen eines Prüflings (Min.)', 'F.rest', F.rest, 'inputmode="numeric"') + box('Weitere freie Räume', 'F.more', F.more, 'placeholder="A 104; A 105"');
+  $('#now').innerHTML = box('Am Tag selbst: Wie spät ist es? Alles davor bleibt, wie es ist.', 'F.now', F.now, 'placeholder="leer: noch nichts gelaufen"') + dayPick('F.nowDay', F.nowDay, false).replace('>Tag<', '>an diesem Tag<');
+}
+const when = (m, len) => `${data.days.length > 1 ? data.days[Math.floor(m / 1440)] + ', ' : ''}${clock(m % 1440)}${len ? '–' + clock(m % 1440 + len) : ''}`, title = q => q.cands.join(', ') || q.staff.join(', ');
+const drawLocks = () => { $('#locks').innerHTML = data.plan.map((q, i) => `<label><input type="checkbox" data-lock="${i}"${locks.has(i) ? ' checked' : ''}>${esc(when(q.start))} ${esc(title(q))}</label>`).join(''); };
+
+// form -> world for the engine; returns a text if something is wrong
+function world() {
+  const time = (s, name) => { const c = clocks(s); if (!String(s).trim()) return null; if (c.length !== 1) throw `${name}: „${s}“ ist keine Uhrzeit.`; return c[0]; }, num = (s, name, lo, hi) => { if (!/^\d+$/.test(String(s).trim()) || +s < lo || +s > hi) throw `${name}: Bitte eine Zahl von ${lo} bis ${hi}.`; return +s; };
+  if (data.open.length) throw 'Bitte zuerst oben beantworten: ' + data.open[0];
+  const p = data.plan, D = data.days.length, known = new Set(p.flatMap(q => [...q.staff, ...q.cands])), places = [...new Set(p.map(q => q.room))].filter(Boolean), staff = new Set(p.flatMap(q => q.staff));
+  const from = time(F.from, 'Früheste Zeit'), to = time(F.to, 'Späteste Zeit'), a = time(F.pFrom, 'Pause von'), b = time(F.pTo, 'Pause bis');
+  if (from === null || to === null || from >= to) throw 'Die späteste Zeit muss nach der frühesten liegen.';
+  if ((a === null) !== (b === null) || (a !== null && a >= b)) throw 'Bitte bei der Pause Anfang und Ende prüfen.';
+  const pa = a === null ? 0 : Math.max(a, from), pb = a === null ? 0 : Math.min(b, to), cut = pb > pa;
+  const w = { step: num(F.step, 'Raster', 5, 120), gap: num(F.gap, 'Pause einer Lehrkraft', 0, 240), rest: num(F.rest, 'Pause eines Prüflings', 0, 600), windows: [], rooms: [...new Set([...places, ...names(F.more)])], away: [], shut: [], past: [], now: -1e9, fixed: [...locks] };
+  for (let d = 0; d < D; d++) for (const [x, y] of cut ? [[from, pa], [pb, to]] : [[from, to]]) if (y > x) w.windows.push([d * 1440 + x, d * 1440 + y]);
+  for (const e of events) {
+    const who = e.who.replace(/\s+/g, ' ').trim(); if (!who) continue;
+    const room = e.kind === 'room'; if (room ? !places.includes(who) && !w.rooms.includes(who) : !known.has(who)) throw `„${who}“ steht nicht im Plan. Bitte genau so schreiben wie in der Tabelle.`;
+    const x = time(e.from, 'von') ?? 0, y = time(e.to, 'bis') ?? 1440; if (x >= y) throw `Bei „${who}“ liegt „bis“ nicht nach „von“.`;
+    const subs = room ? [] : names(e.subs).filter(n => n !== who); if (subs.length && !staff.has(who)) throw `Für „${who}“ kann es keinen Ersatz geben, weil es keine Lehrkraft ist.`; if (subs.length > 8) throw 'Bitte höchstens 8 Namen als Ersatz.';
+    for (let d = 0; d < D; d++) if (+e.day < 0 || +e.day === d) (room ? w.shut : w.away).push({ [room ? 'room' : 'who']: who, from: d * 1440 + x, to: d * 1440 + y, subs });
+  }
+  const now = time(F.now, 'Schon gelaufen'); if (now !== null) { w.now = +F.nowDay * 1440 + now; w.past = p.map((q, i) => q.start - q.lead < w.now ? i : -1).filter(i => i >= 0); }
+  return w;
+}
+
+// ---------- 3. search and result ----------
+const source = URL.createObjectURL(new Blob([ENGINE + '\nonmessage = e => postMessage(repair(e.data.plan, e.data.w));'], { type: 'text/javascript' }));
+function stopSearch() { clearTimeout(clock25); worker?.terminate(); worker = null; $('#busy').hidden = true; $('#go').disabled = false; }
+function clearResult() { shown = null; $('#result').innerHTML = ''; }
+function start() {
+  $('#wrong').textContent = ''; clearResult(); let w;
+  try { w = world(); } catch (e) { if (typeof e !== 'string') throw e; $('#wrong').textContent = e; return; }
+  const plan = data.plan.map(({ rows: r, ...q }) => q), hurt = broken(plan, w);
+  if (!hurt.length) { $('#result').innerHTML = '<div class="card"><p class="big">Der Plan geht auf, es muss sich nichts ändern.</p><p>Keine Person und kein Raum ist doppelt belegt, und kein Termin fällt in eine eingetragene Fehlzeit.</p></div>'; $('#result').focus(); return; }
+  $('#busy').hidden = false; $('#go').disabled = true; delete document.body.dataset.done;
+  worker = new Worker(source);
+  worker.onmessage = e => { stopSearch(); show(e.data, w, hurt); document.body.dataset.done = '1'; };
+  worker.onerror = e => { stopSearch(); e.preventDefault(); $('#wrong').textContent = /teams/.test(e.message) ? 'Zu viele Möglichkeiten für den Ersatz. Bitte weniger Namen eintragen.' : 'Die Suche ist abgebrochen: ' + e.message; };
+  clock25 = setTimeout(() => { stopSearch(); $('#wrong').textContent = 'Der Plan ist zu groß für die Suche. Bitte nur die betroffenen Tage einfügen oder das Raster vergrößern.'; }, 25000);
+  worker.postMessage({ plan, w });
+}
+const many = (n, one, more) => n === 1 ? '1 ' + one : n + ' ' + more;
+function reason(q, w) { // why a single appointment has no place at all
+  if (locks.has(data.plan.indexOf(q))) return 'Er ist als nicht verschiebbar markiert.';
+  return `Zu keiner Zeit sind ${[...q.staff, ...q.cands].map(esc).join(', ')} und ein Raum innerhalb der Rahmenzeiten frei.`;
+}
+function show(r, w, hurt) {
+  const p = data.plan, list = p.map((q, i) => ({ q, n: r.plan[i], i })), moved = list.filter(x => x.n?.moved).sort((a, b) => a.n.start - b.n.start), swap = list.filter(x => x.n && x.n.swapped), none = list.filter(x => !x.n);
+  const full = !none.length, head = !moved.length ? (full ? 'Kein Termin bekommt eine neue Zeit oder einen neuen Raum.' : 'Kein Termin lässt sich sinnvoll verschieben.') : `${many(moved.length, 'Termin bekommt', 'Termine bekommen')} eine neue Zeit oder einen neuen Raum.`;
+  const proof = !full ? (r.never ? 'Ein Plan, in dem alle Termine Platz finden, ist mit diesen Angaben nicht möglich.' : 'Vielleicht gibt es einen vollständigen Plan, in der Suchzeit wurde keiner gefunden.') : !moved.length ? '' : r.proven ? 'Weniger geht nicht: PlanRetter hat alle Möglichkeiten mit weniger Änderungen ausgeschlossen.' : `Ausgeschlossen sind Pläne mit weniger als ${many(r.atLeast, 'Änderung', 'Änderungen')}. Dazwischen könnte es noch einen besseren geben.`;
+  const cell = (a, b) => a === b ? esc(a) : `<s>${esc(a)}</s> <mark>${esc(b)}</mark>`, team = x => x.q.staff.map((s, k) => cell(s, x.n.staff[k])).join(', '), hasRoom = p.some(q => q.room);
+  const table = l => `<div class="scroll" tabindex="0"><table><tr><th>${p.some(q => q.cands.length) ? 'Termin' : 'Personen'}</th><th>Zeit</th>${hasRoom ? '<th>Raum</th>' : ''}<th>Beteiligte</th></tr>${l.map(x => `<tr><td>${esc(title(x.q))}</td><td>${cell(when(x.q.start, x.q.len), when(x.n.start, x.n.len))}</td>${hasRoom ? `<td>${cell(x.q.room || '–', x.n.room || '–')}</td>` : ''}<td>${team(x)}</td></tr>`).join('')}</table></div>`;
+  const only = swap.filter(x => !x.n.moved), why = [...new Set(hurt.filter(b => b.why === 'double').map(b => `${b.who} (${title(p[b.i])} und ${title(p[b.j])})`))];
+  shown = { r, moved, swap, none };
+  $('#result').innerHTML = `<div class="card"><p class="big">${head}</p>${none.length ? `<p class="bad">Ohne Platz: ${none.map(x => `${esc(title(x.q))} (${esc(when(x.q.start))})`).join(', ')}</p>` : ''}<p>${proof}</p>
+    ${none.length ? r.alone.map(i => `<p>${esc(title(p[i]))}: ${reason(p[i], w)}</p>`).join('') + '<p>Was helfen kann: Ersatz eintragen, die späteste Zeit nach hinten legen oder einen weiteren Raum angeben.</p>' : ''}
+    ${why.length ? `<p>Schon im alten Plan doppelt belegt: ${why.slice(0, 5).map(esc).join('; ')}${why.length > 5 ? ' und ' + (why.length - 5) + ' weitere' : ''}.</p>` : ''}
+    ${moved.length ? `<h3>Neue Zeit oder neuer Raum</h3>${table(moved)}` : ''}${only.length ? `<h3>Nur Ersatz, Zeit und Raum bleiben</h3>${table(only)}` : ''}
+    <div class="row noprint"><button type="button" class="btn" data-out="csv">Neuen Plan als CSV</button><button type="button" class="btn ghost" data-out="copy">Neuen Plan kopieren (für Excel)</button><button type="button" class="btn ghost" data-out="tell">Nachrichten kopieren</button><button type="button" class="btn ghost" data-out="print">Drucken</button><span id="said" role="status"></span></div></div>
+    <div class="card"><h2>Der neue Plan</h2>${lanes(r.plan)}<ul class="legend"><li><i></i>unverändert</li><li><i class="n"></i>neu</li><li><i class="g"></i>alter Platz</li></ul></div>`;
+  $('#result').focus();
+}
+function lanes(out) {
+  const p = data.plan, hasRoom = p.some(q => q.room), key = q => hasRoom ? q.room || 'ohne Raum' : q.staff[0] ?? 'ohne Person', used = out.filter(Boolean), all = [...p, ...used], from = Math.floor(Math.min(...all.map(q => q.start % 1440)) / 60) * 60, to = Math.ceil(Math.max(...all.map(q => q.start % 1440 + q.len)) / 60) * 60, x = m => (m - from) / (to - from) * 100;
+  const block = (q, c) => `<div class="block ${c}" style="left:${x(q.start % 1440)}%;width:calc(${q.len / (to - from) * 100}% - 3px)" title="${esc(when(q.start, q.len) + ' ' + title(q) + ' · ' + q.staff.join(', '))}">${esc(title(q))}<br>${esc(clock(q.start % 1440))}</div>`;
+  return data.days.map((d, k) => { const on = q => Math.floor(q.start / 1440) === k, keys = [...new Set(all.filter(on).map(key))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true })); if (!keys.length) return '';
+    const hours = []; for (let h = from; h <= to; h += to - from > 600 ? 120 : 60) hours.push(`<span style="left:${x(h)}%">${h / 60} Uhr</span>`);
+    return `<div class="day">${data.days.length > 1 ? `<h3>${esc(d)}</h3>` : ''}<div class="scroll" tabindex="0"><div class="lanes"><div class="lane"><b></b><div class="hours">${hours.join('')}</div></div>${keys.map(r => `<div class="lane"><b>${esc(r)}</b><div class="track">${p.map((q, i) => (!out[i] || out[i].moved) && on(q) && key(q) === r && !used.some(o => on(o) && key(o) === r && o.start < q.start + q.len && q.start < o.start + o.len) ? block(q, 'ghost') : '').join('')}${used.filter(o => on(o) && key(o) === r).map(o => block(o, o.moved || o.swapped ? 'new' : '')).join('')}</div></div>`).join('')}</div></div></div>`; }).join('');
+}
+function letters() { // one line per person who has to know something
+  const box = new Map(), tell = (n, s) => { if (!box.has(n)) box.set(n, []); box.get(n).push(s); };
+  for (const { q, n } of [...shown.moved, ...shown.swap.filter(x => !x.n.moved)]) {
+    const at = x => when(x.start, x.len) + (x.room ? `, Raum ${x.room}` : ''), what = q.cands.length ? ` (${title(q)})` : '', old = n.moved ? ` Bisher: ${at(q)}.` : '';
+    const swaps = q.staff.map((s, k) => [s, n.staff[k]]).filter(([a, b]) => a !== b), team = swaps.map(([a, b]) => ` ${b} ist statt ${a} dabei.`).join('');
+    q.cands.forEach((c, k) => { const l = leadOf(q, k); tell(c, `${n.moved ? 'Ihr Termin ist jetzt' : 'Ihr Termin bleibt'} ${at(n)}${l ? `, Vorbereitung ab ${clock((n.start - l) % 1440)}` : ''}.${old}${team}`); });
+    q.staff.forEach((s, k) => { if (n.staff[k] === s) tell(s, `${n.moved ? 'Neu' : 'Bleibt'}: ${at(n)}${what}.${old}${team}`); });
+    for (const [a, b] of swaps) { tell(b, `Sie übernehmen für ${a}: ${at(n)}${what}.`); tell(a, `${b} übernimmt für Sie: ${at(n)}${what}.${old}`); }
+  }
+  for (const { q } of shown.none) for (const c of [...q.cands, ...q.staff]) tell(c, `Der Termin ${when(q.start, q.len)}${q.cands.length ? ` (${title(q)})` : ''} kann nicht wie geplant stattfinden. Ein neuer Termin folgt.`);
+  return [...box].sort((a, b) => a[0].localeCompare(b[0], 'de')).map(([n, l]) => `${n}\n${l.map(s => '  ' + s).join('\n')}`).join('\n\n');
+}
+async function copyText(text) { try { await navigator.clipboard.writeText(text); return true; } catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; } }
+
+// ---------- actions ----------
+let typing = 0;
+$('#text').oninput = () => { clearTimeout(typing); typing = setTimeout(() => take($('#text').value), 300); };
+$('#demo').onclick = () => { take(DEMO); events = [{ kind: 'person', who: 'Celik', day: -1, from: '', to: '9:30', subs: '' }]; drawEvents(); };
+$('#clear').onclick = () => take('');
+$('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 2e6) { $('#report').innerHTML = '<p class="bad">Diese Datei ist zu groß.</p>'; return; } const b = await f.arrayBuffer(); if (new Uint8Array(b)[0] === 0x50 && new Uint8Array(b)[1] === 0x4b) { $('#report').innerHTML = '<p class="bad">Das ist eine Excel-Datei. Bitte in Excel öffnen, die Tabelle kopieren und oben einfügen.</p>'; return; } let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { t = new TextDecoder('windows-1252').decode(b); } take(t); };
+$('#columns').onchange = e => { asks = {}; roles[+e.target.dataset.col] = e.target.value; understand(false); };
+$('#report').onchange = e => { const k = e.target.dataset.ask; if (k) { asks[k] = e.target.value; understand(false); } };
+$('#report').oninput = e => { if (e.target.id !== 'len') return; clearTimeout(typing); const v = e.target.value; typing = setTimeout(() => { if (/^\d+$/.test(v) && +v > 0 && +v <= 600) { F.len = v; understand(false); } }, 500); };
+$('#rest').addEventListener('input', e => {
+  const at = e.target.dataset.at, lock = e.target.dataset.lock;
+  if (lock !== undefined) e.target.checked ? locks.add(+lock) : locks.delete(+lock); else if (at) { const k = at.split('.'); if (k[0] === 'F') F[k[1]] = e.target.value; else events[+k[1]][k[2]] = e.target.value; } else return;
+  stopSearch(); clearResult(); $('#wrong').textContent = '';
+});
+$('#frame').onsubmit = e => e.preventDefault();
+$('#go').onclick = start;
+document.addEventListener('click', async e => {
+  const add = e.target.closest('[data-add]'), drop = e.target.closest('[data-drop]'), out = e.target.closest('[data-out]');
+  if (add || drop) { if (add) events.push({ kind: add.dataset.add, who: '', day: -1, from: '', to: '', subs: '' }); else events.splice(+drop.dataset.drop, 1); stopSearch(); clearResult(); drawEvents(); if (add) $('#events .event:last-child input').focus(); return; }
+  if (!out || !shown) return;
+  const kind = out.dataset.out, said = t => { $('#said').textContent = t; };
+  if (kind === 'print') return print();
+  if (kind === 'tell') return said(await copyText(letters()) ? 'Nachrichten kopiert.' : 'Kopieren ging nicht.');
+  const next = [...intro, ...write(rows, roles, data.plan, shown.r.plan, data.days, data.faults)], warn = shown.none.length ? ' Achtung: Termine ohne Platz stehen darin noch an der alten Stelle, mit dem Vermerk OHNE PLATZ.' : '';
+  if (kind === 'copy') return said((await copyText(tsv(next)) ? 'Kopiert. In Excel einfügen.' : 'Kopieren ging nicht.') + warn);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv(next)], { type: 'text/csv' })); a.download = 'plan-neu.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); said('Gespeichert als plan-neu.csv.' + warn);
+});
+
+</script>
+</body>
+</html>

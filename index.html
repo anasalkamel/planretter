@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlanRetter: Prüfungsplan reparieren, wenn jemand ausfällt</title>
+<meta name="description" content="Jemand fällt aus, ein Raum ist gesperrt? PlanRetter repariert den fertigen Terminplan mit möglichst wenigen geänderten Terminen.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><b class="brand">PlanRetter</b><p>Testversion, rechnet nur im Browser</p></header>
+<main>
+  <section class="intro"><h1>Eine Prüferin fällt aus. So wenige Termine wie möglich müssen sich ändern.</h1>
+    <p>Fügen Sie den fertigen Plan ein und sagen Sie, wer oder welcher Raum fehlt. PlanRetter sucht den neuen Plan und zeigt, wen Sie benachrichtigen müssen.</p>
+    <p class="also">Für mündliche Prüfungen, Elternsprechtage und andere Pläne mit Personen, Räumen und Uhrzeiten.</p></section>
+
+  <section class="card" id="input"><h2>1. Plan einfügen</h2>
+    <p><strong>Testversion: Bitte nur erfundene Daten verwenden.</strong> Prüfen Sie jeden Vorschlag selbst, bevor Sie ihn benutzen.</p>
+    <p class="hint">In Excel die ganze Tabelle samt Überschriften markieren, kopieren und hier einfügen.</p>
+    <textarea id="text" rows="6" spellcheck="false" aria-label="Plan als Tabelle"></textarea>
+    <div class="row"><label class="link">CSV-Datei öffnen<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv"></label><button type="button" class="link" id="demo">Erfundenes Beispiel laden</button><button type="button" class="link" id="clear" hidden>Plan entfernen</button></div>
+    <div id="columns"></div><div id="report" role="status"></div></section>
+
+  <div id="rest" hidden>
+    <section class="card"><h2>2. Was ist passiert?</h2><div id="events"></div>
+      <div class="row"><button type="button" class="btn ghost" data-add="person">Person fehlt</button><button type="button" class="btn ghost" data-add="room">Raum gesperrt</button></div>
+      <div id="now"></div>
+      <details><summary>Rahmen: Zeiten, Pausen, Räume</summary><form id="frame"></form></details>
+      <details><summary>Termine, die nicht verschoben werden dürfen</summary><div id="locks"></div></details>
+      <div class="row go"><button type="button" class="btn" id="go">Plan reparieren</button><p id="busy" role="status" hidden>Suche läuft, höchstens 25 Sekunden.</p></div><p id="wrong" class="bad" role="alert"></p></section>
+    <section id="result" tabindex="-1"></section>
+  </div>
+  <section class="facts"><h2>Gut zu wissen</h2><ul>
+    <li>PlanRetter prüft Überschneidungen von Personen und Räumen, Vorbereitungszeiten und Pausen. Prüfungsordnung, Fachkunde und Raumausstattung prüft es nicht.</li>
+    <li>Ersatz sucht PlanRetter nur unter den Namen, die Sie dafür eintragen.</li>
+    <li>Wie viele gleichzeitig in den Vorbereitungsraum passen, wird nicht geprüft.</li>
+    <li>Der Plan wird nicht gespeichert. Laden Sie den neuen Plan herunter, bevor Sie die Seite schließen.</li>
+    <li>PlanRetter ist nur in Microsoft Edge und nur mit erfundenen Plänen getestet, noch nicht an einer echten Schule.</li></ul></section>
+</main>
+<datalist id="people"></datalist><datalist id="rooms"></datalist>
+<script type="module" src="app.js"></script>
+</body>
+</html>

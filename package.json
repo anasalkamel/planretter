@@ -1,0 +1,11 @@
+{
+  "name": "planretter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Repairs an appointment plan with the fewest changes when a person or a room drops out.",
+  "scripts": {
+    "build": "node build_single.mjs",
+    "test": "node test/unit.cjs && node test/table.cjs",
+    "test:browser": "node test/browser.mjs docs"
+  }
+}
